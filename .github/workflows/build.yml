@@ -1,48 +1,32 @@
-cmake_minimum_required(VERSION 3.22)
-project(LateReactzVocalChain VERSION 1.0.0)
-
-set(CMAKE_CXX_STANDARD 17)
-
-include(FetchContent)
-FetchContent_Declare(
-    JUCE
-    GIT_REPOSITORY https://github.com
-    GIT_TAG 8.0.4
-)
-FetchContent_MakeAvailable(JUCE)
-
-juce_add_plugin(LateReactzVocalChain
-    COMPANY_NAME "Late Reactz"
-    IS_SYNTH FALSE
-    NEEDS_MIDI_INPUT FALSE
-    NEEDS_MIDI_OUTPUT FALSE
-    PLUGIN_MANUFACTURER_CODE Lrtz
-    PLUGIN_CODE Vchn
-    FORMATS VST3 AU
-    PRODUCT_NAME "Late Reactz Vocal Chain"
-)
-
-juce_generate_juce_header(LateReactzVocalChain)
-
-target_sources(LateReactzVocalChain
-    PRIVATE
-        PluginProcessor.cpp
-        PluginEditor.cpp
-)
-
-target_compile_definitions(LateReactzVocalChain
-    PUBLIC
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-        JUCE_VST3_CAN_REPLACE_WINDOWS_CONTENT=0
-)
-
-target_link_libraries(LateReactzVocalChain
-    PRIVATE
-        juce::juce_audio_utils
-        juce::juce_dsp
-    PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
-        juce::juce_recommended_warning_flags
-)
+name: Build plugin (Mac)
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up the build
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build AU and VST3
+        run: cmake --build build --config Release --target LateReactzVocalChain_AU --target LateReactzVocalChain_VST3 -j 4
+      - name: Validate with auval
+        continue-on-error: true
+        run: |
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Vchn Lrtz
+      - name: Sign and zip
+        run: |
+          mkdir -p out
+          AU=$(find build -name "*.component" -type d | head -n 1)
+          VST3=$(find build -name "*.vst3" -type d | head -n 1)
+          codesign --force --deep --sign - "$AU"
+          codesign --force --deep --sign - "$VST3"
+          ditto -c -k --keepParent "$AU" out/LateReactzVocalChain-AudioUnit.zip
+          ditto -c -k --keepParent "$VST3" out/LateReactzVocalChain-VST3.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LateReactzVocalChain-Mac
+          path: out/*.zip
