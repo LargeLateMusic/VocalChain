@@ -33,10 +33,10 @@ juce_add_plugin(LateReactzVocalChain
 juce_generate_juce_header(LateReactzVocalChain)
 
 target_sources(LateReactzVocalChain PRIVATE
-    Source/PluginProcessor.cpp
-    Source/PluginProcessor.h
-    Source/PluginEditor.cpp
-    Source/PluginEditor.h)
+    PluginProcessor.cpp
+    PluginProcessor.h
+    PluginEditor.cpp
+    PluginEditor.h)
 
 target_compile_definitions(LateReactzVocalChain PUBLIC
     JUCE_WEB_BROWSER=0
